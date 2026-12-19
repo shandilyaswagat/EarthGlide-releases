@@ -1,26 +1,27 @@
-# Launch 50: EarthGlide is US$5.99 for the first 50 buyers, then US$9.99.
+# Launch 100: EarthGlide is US$5.99 until 100 people have it, then US$9.99.
 #
-# Every 15 minutes this asks Dodo Payments how many EarthGlide licences have sold (succeeded
-# payments for the product, leaving out fully refunded ones) and writes the count to launch.json
-# in this repo. The EarthGlide page on talvioh.vercel.app reads that file for its "sold" bar.
+# "People" counts everyone, like the EarthGlide page on talvioh.vercel.app does: free downloads
+# (the free release's installer, v1.0.0 here, plus the 56 from the free launch, FREE_BEFORE) and
+# paid licences (succeeded payments for the product in Dodo, leaving out full refunds).
 #
-# When the count reaches LIMIT it:
+# Every 15 minutes it writes the paid count to launch.json in this repo (the page reads it), and
+# when people reach LIMIT it:
 #   1. changes the product's price in Dodo to the full price (FULL_PRICE, in cents),
-#   2. marks launch.json as sold out, so the page shows the full price everywhere,
-#   3. opens an issue here, which emails you,
+#   2. marks launch.json as sold out,
+#   3. opens an issue here, which emails you (the price for India, set by country in Dodo, has to
+#      be changed by hand: the issue says so),
 #   4. turns itself off.
 #
 # It needs one secret in this repo: DODO_API_KEY, a live Dodo Payments API key (it starts with
-# dodo_live_). Settings, Secrets and variables, Actions, New repository secret. Without it, it
-# does nothing and says so in its log.
+# dodo_live_). Without it, it does nothing and says so in its log.
 #
-# GitHub runs schedules every 15 minutes at best, so one or two sales can land at the launch price
-# after the 50th before the price changes.
+# GitHub runs schedules every 15 minutes at best, and the page checks downloads more often, so the
+# page can show the full price a few minutes before Dodo charges it.
 #
-# To check it by hand: Actions, Launch 50, Run workflow. It only changes the price when the real
+# To check it by hand: Actions, Launch 100, Run workflow. It only changes the price when the real
 # count has reached LIMIT.
 
-name: Launch 50
+name: Launch 100
 
 on:
   schedule:
@@ -34,7 +35,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: launch-50
+  group: launch-100
   cancel-in-progress: false
 
 jobs:
@@ -43,7 +44,9 @@ jobs:
     timeout-minutes: 5
     env:
       PRODUCT_ID: pdt_0NuOPKF2ZhCGxDU8jzab6
-      LIMIT: "50"
+      LIMIT: "100"
+      FREE_RELEASE: v1.0.0
+      FREE_BEFORE: "56"
       FULL_PRICE: "999"
       FULL_PRICE_LABEL: "US$9.99"
       DODO: https://live.dodopayments.com
@@ -53,7 +56,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Count licences sold, and move to the full price at the limit
+      - name: Count everyone who has EarthGlide, and move to the full price at the limit
         run: |
           set -euo pipefail
           if [ -z "$DODO_API_KEY" ]; then
@@ -71,12 +74,15 @@ jobs:
             sold=$((sold + kept))
             [ "$n" -lt 100 ] && break
           done
-          echo "Licences sold: $sold of $LIMIT"
+          # Free downloads: the free release's installer, plus the free launch's.
+          freedl=$(gh api "repos/$REPO/releases/tags/$FREE_RELEASE" --jq '[.assets[] | select(.name | test("\\.(exe|msi)$")) | .download_count] | add // 0')
+          people=$((FREE_BEFORE + freedl + sold))
+          echo "Licences sold: $sold. Free downloads: $((FREE_BEFORE + freedl)). People: $people of $LIMIT"
 
           was=$(jq -r '.sold // -1' launch.json 2>/dev/null || echo -1)
           wasout=$(jq -r '.soldOut // false' launch.json 2>/dev/null || echo false)
           soldout=false
-          [ "$sold" -ge "$LIMIT" ] && soldout=true
+          [ "$people" -ge "$LIMIT" ] && soldout=true
 
           # At the limit, once: the full price in Dodo, then an issue to tell you.
           if [ "$soldout" = true ] && [ "$wasout" != true ]; then
@@ -85,28 +91,30 @@ jobs:
             curl -sSf -X PATCH -H "$auth" -H "Content-Type: application/json" \
               -d "$(jq -n --argjson price "$price" '{price: $price}')" "$DODO/products/$PRODUCT_ID" >/dev/null
             echo "Price in Dodo is now $FULL_PRICE_LABEL."
-            gh label create launch-50-sold -R "$REPO" --color e5483b --description "The 50 launch-price licences are sold" >/dev/null 2>&1 || true
-            gh issue create -R "$REPO" --label launch-50-sold \
-              --title "The 50 launch-price licences are sold" \
-              --body "@${{ github.repository_owner }} $sold licences have sold at the launch price, so EarthGlide is now $FULL_PRICE_LABEL.
+            gh label create launch-100-done -R "$REPO" --color e5483b --description "100 people have EarthGlide, so the launch price is over" >/dev/null 2>&1 || true
+            gh issue create -R "$REPO" --label launch-100-done \
+              --title "100 people have EarthGlide: the launch price is over" \
+              --body "@${{ github.repository_owner }} $people people have EarthGlide ($sold paid), so it's now $FULL_PRICE_LABEL.
 
           Done automatically:
           - The product's price in Dodo is now $FULL_PRICE_LABEL.
           - launch.json says sold out, so the EarthGlide page shows $FULL_PRICE_LABEL everywhere.
 
           Left to do:
+          - [ ] In Dodo, change the price for India to ₹699 (it's set by country, so it stays at ₹199 until you do).
           - [ ] Update the website's price text that's written into the page (cards and questions say US\$5.99 at launch)."
           fi
 
           # launch.json: written only when the count or the sold-out state changes.
-          if [ "$sold" != "$was" ] || [ "$soldout" != "$wasout" ]; then
-            jq -n --argjson sold "$sold" --argjson limit "$LIMIT" --argjson out "$soldout" \
+          waspeople=$(jq -r '.people // -1' launch.json 2>/dev/null || echo -1)
+          if [ "$sold" != "$was" ] || [ "$people" != "$waspeople" ] || [ "$soldout" != "$wasout" ]; then
+            jq -n --argjson sold "$sold" --argjson people "$people" --argjson limit "$LIMIT" --argjson out "$soldout" \
               --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-              '{sold: $sold, limit: $limit, soldOut: $out, updatedAt: $at}' > launch.json
+              '{sold: $sold, people: $people, limit: $limit, soldOut: $out, updatedAt: $at}' > launch.json
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add launch.json
-            git commit -q -m "Launch 50: $sold of $LIMIT sold"
+            git commit -q -m "Launch 100: $people of $LIMIT people, $sold paid"
             git push -q
             echo "launch.json updated."
           fi
@@ -114,3 +122,4 @@ jobs:
           if [ "$soldout" = true ]; then
             gh workflow disable launch-50.yml -R "$REPO" || true
           fi
+
