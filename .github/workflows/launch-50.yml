@@ -1,0 +1,115 @@
+# Launch 50: EarthGlide is US$5.99 for the first 50 buyers, then US$9.99.
+#
+# Every 15 minutes this asks Dodo Payments how many EarthGlide licences have sold (succeeded
+# payments for the product, leaving out fully refunded ones) and writes the count to launch.json
+# in this repo. The EarthGlide page on talvioh.vercel.app reads that file for its "sold" bar.
+#
+# When the count reaches LIMIT it:
+#   1. changes the product's price in Dodo to the full price (FULL_PRICE, in cents),
+#   2. marks launch.json as sold out, so the page shows the full price everywhere,
+#   3. opens an issue here, which emails you,
+#   4. turns itself off.
+#
+# It needs one secret in this repo: DODO_API_KEY, a live Dodo Payments API key (it starts with
+# dodo_live_). Settings, Secrets and variables, Actions, New repository secret. Without it, it
+# does nothing and says so in its log.
+#
+# GitHub runs schedules every 15 minutes at best, so one or two sales can land at the launch price
+# after the 50th before the price changes.
+#
+# To check it by hand: Actions, Launch 50, Run workflow. It only changes the price when the real
+# count has reached LIMIT.
+
+name: Launch 50
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+concurrency:
+  group: launch-50
+  cancel-in-progress: false
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PRODUCT_ID: pdt_0NuOPKF2ZhCGxDU8jzab6
+      LIMIT: "50"
+      FULL_PRICE: "999"
+      FULL_PRICE_LABEL: "US$9.99"
+      DODO: https://live.dodopayments.com
+      DODO_API_KEY: ${{ secrets.DODO_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Count licences sold, and move to the full price at the limit
+        run: |
+          set -euo pipefail
+          if [ -z "$DODO_API_KEY" ]; then
+            echo "DODO_API_KEY isn't set in this repo's secrets, so there's nothing to count yet."
+            exit 0
+          fi
+          auth="Authorization: Bearer $DODO_API_KEY"
+
+          # Every succeeded payment for the product, 100 a page, leaving out full refunds.
+          sold=0
+          for page in $(seq 0 19); do
+            body=$(curl -sSf -H "$auth" "$DODO/payments?product_id=$PRODUCT_ID&status=succeeded&page_size=100&page_number=$page")
+            n=$(echo "$body" | jq '.items | length')
+            kept=$(echo "$body" | jq '[.items[] | select(.refund_status != "full")] | length')
+            sold=$((sold + kept))
+            [ "$n" -lt 100 ] && break
+          done
+          echo "Licences sold: $sold of $LIMIT"
+
+          was=$(jq -r '.sold // -1' launch.json 2>/dev/null || echo -1)
+          wasout=$(jq -r '.soldOut // false' launch.json 2>/dev/null || echo false)
+          soldout=false
+          [ "$sold" -ge "$LIMIT" ] && soldout=true
+
+          # At the limit, once: the full price in Dodo, then an issue to tell you.
+          if [ "$soldout" = true ] && [ "$wasout" != true ]; then
+            product=$(curl -sSf -H "$auth" "$DODO/products/$PRODUCT_ID")
+            price=$(echo "$product" | jq --argjson p "$FULL_PRICE" '.price | .price = $p')
+            curl -sSf -X PATCH -H "$auth" -H "Content-Type: application/json" \
+              -d "$(jq -n --argjson price "$price" '{price: $price}')" "$DODO/products/$PRODUCT_ID" >/dev/null
+            echo "Price in Dodo is now $FULL_PRICE_LABEL."
+            gh label create launch-50-sold -R "$REPO" --color e5483b --description "The 50 launch-price licences are sold" >/dev/null 2>&1 || true
+            gh issue create -R "$REPO" --label launch-50-sold \
+              --title "The 50 launch-price licences are sold" \
+              --body "@${{ github.repository_owner }} $sold licences have sold at the launch price, so EarthGlide is now $FULL_PRICE_LABEL.
+
+          Done automatically:
+          - The product's price in Dodo is now $FULL_PRICE_LABEL.
+          - launch.json says sold out, so the EarthGlide page shows $FULL_PRICE_LABEL everywhere.
+
+          Left to do:
+          - [ ] Update the website's price text that's written into the page (cards and questions say US\$5.99 at launch)."
+          fi
+
+          # launch.json: written only when the count or the sold-out state changes.
+          if [ "$sold" != "$was" ] || [ "$soldout" != "$wasout" ]; then
+            jq -n --argjson sold "$sold" --argjson limit "$LIMIT" --argjson out "$soldout" \
+              --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              '{sold: $sold, limit: $limit, soldOut: $out, updatedAt: $at}' > launch.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add launch.json
+            git commit -q -m "Launch 50: $sold of $LIMIT sold"
+            git push -q
+            echo "launch.json updated."
+          fi
+
+          if [ "$soldout" = true ]; then
+            gh workflow disable launch-50.yml -R "$REPO" || true
+          fi
