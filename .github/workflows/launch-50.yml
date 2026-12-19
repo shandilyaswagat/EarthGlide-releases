@@ -24,7 +24,8 @@ name: Launch 50
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # at minutes 7, 22, 37 and 52: GitHub skips more runs on the busy :00 and :15 marks
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 permissions:
