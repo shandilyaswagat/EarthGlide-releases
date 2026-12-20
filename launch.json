@@ -3,5 +3,8 @@
   "people": 111,
   "limit": 100,
   "soldOut": true,
-  "updatedAt": "2026-12-20T09:31:28Z"
+  "downloads": 131,
+  "nextLimit": 200,
+  "nextOut": false,
+  "updatedAt": "2026-12-20T10:01:22Z"
 }
