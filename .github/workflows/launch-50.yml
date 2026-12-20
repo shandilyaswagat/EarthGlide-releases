@@ -20,8 +20,15 @@
 # GitHub runs schedules every 15 minutes at best, and the page checks downloads more often, so the
 # page can show the full price a few minutes before Dodo charges it.
 #
-# To check it by hand: Actions, Launch 100, Run workflow. It only changes the price when the real
-# count has reached LIMIT.
+# Second step, SWAG50: the page offers 50% off with SWAG50 to the next 100, counted as every download
+# of every version (plus the 56) past the first 100. When that count reaches NEXT_LIMIT (200), it:
+#   1. changes the product's price in Dodo to NEXT_PRICE (US$14.99),
+#   2. marks launch.json's nextOut,
+#   3. opens an issue (the India price, ₹999, and ending SWAG50 in Dodo are by hand: the issue says so).
+# Once, like the first step: nextOut in launch.json stops it repeating.
+#
+# To check it by hand: Actions, Launch 100, Run workflow. It only changes a price when the real
+# count has reached its limit.
 
 name: Launch 100
 
@@ -51,6 +58,9 @@ jobs:
       FREE_BEFORE: "56"
       FULL_PRICE: "999"
       FULL_PRICE_LABEL: "US$9.99"
+      NEXT_LIMIT: "200"
+      NEXT_PRICE: "1499"
+      NEXT_PRICE_LABEL: "US$14.99"
       DODO: https://live.dodopayments.com
       DODO_API_KEY: ${{ secrets.DODO_API_KEY }}
       GH_TOKEN: ${{ github.token }}
@@ -79,7 +89,10 @@ jobs:
           # Free downloads: the free release's installer, plus the free launch's.
           freedl=$(gh api "repos/$REPO/releases/tags/$FREE_RELEASE" --jq '[.assets[] | select(.name | test("\\.(exe|msi)$")) | .download_count] | add // 0')
           people=$((FREE_BEFORE + freedl + sold))
-          echo "Licences sold: $sold. Free downloads: $((FREE_BEFORE + freedl)). People: $people of $LIMIT"
+          # Every download of every version, plus the free launch's: what the page's SWAG50 ticket counts.
+          alldl=$(gh api "repos/$REPO/releases?per_page=100" --jq '[.[].assets[] | select(.name | test("\\.(exe|msi)$")) | .download_count] | add // 0')
+          downloads=$((FREE_BEFORE + alldl))
+          echo "Licences sold: $sold. Free downloads: $((FREE_BEFORE + freedl)). People: $people of $LIMIT. Downloads: $downloads of $NEXT_LIMIT"
 
           was=$(jq -r '.sold // -1' launch.json 2>/dev/null || echo -1)
           wasout=$(jq -r '.soldOut // false' launch.json 2>/dev/null || echo false)
@@ -107,16 +120,43 @@ jobs:
           - [ ] Update the website's price text that's written into the page (cards and questions say US\$5.99 at launch)."
           fi
 
-          # launch.json: written only when the count or the sold-out state changes.
+          # At NEXT_LIMIT downloads, once: the next price in Dodo, then an issue.
+          wasnext=$(jq -r '.nextOut // false' launch.json 2>/dev/null || echo false)
+          nextout=false
+          [ "$downloads" -ge "$NEXT_LIMIT" ] && nextout=true
+          if [ "$nextout" = true ] && [ "$wasnext" != true ]; then
+            product=$(curl -sSf -H "$auth" "$DODO/products/$PRODUCT_ID")
+            price=$(echo "$product" | jq --argjson p "$NEXT_PRICE" '.price | .price = $p')
+            curl -sSf -X PATCH -H "$auth" -H "Content-Type: application/json" \
+              -d "$(jq -n --argjson price "$price" '{price: $price}')" "$DODO/products/$PRODUCT_ID" >/dev/null
+            echo "Price in Dodo is now $NEXT_PRICE_LABEL."
+            gh label create swag50-done -R "$REPO" --color e5483b --description "SWAG50's 100 are taken, so the price moved up" >/dev/null 2>&1 || true
+            gh issue create -R "$REPO" --label swag50-done \
+              --title "SWAG50's 100 are taken: EarthGlide is now $NEXT_PRICE_LABEL" \
+              --body "@${{ github.repository_owner }} $downloads downloads, so the SWAG50 hundred is taken and it's now $NEXT_PRICE_LABEL.
+
+          Done automatically:
+          - The product's price in Dodo is now $NEXT_PRICE_LABEL.
+          - launch.json says nextOut, so the page can show it.
+
+          Left to do:
+          - [ ] In Dodo, change the price for India to ₹999 (it's set by country, so it stays at ₹499 until you do).
+          - [ ] In Dodo, end the SWAG50 discount code.
+          - [ ] Update the website's price text (the buttons, cards and questions say US\$9.99 / ₹499)."
+          fi
+
+          # launch.json: written only when a count or a state changes.
           waspeople=$(jq -r '.people // -1' launch.json 2>/dev/null || echo -1)
-          if [ "$sold" != "$was" ] || [ "$people" != "$waspeople" ] || [ "$soldout" != "$wasout" ]; then
+          wasdl=$(jq -r '.downloads // -1' launch.json 2>/dev/null || echo -1)
+          if [ "$sold" != "$was" ] || [ "$people" != "$waspeople" ] || [ "$soldout" != "$wasout" ] || [ "$downloads" != "$wasdl" ] || [ "$nextout" != "$wasnext" ]; then
             jq -n --argjson sold "$sold" --argjson people "$people" --argjson limit "$LIMIT" --argjson out "$soldout" \
+              --argjson downloads "$downloads" --argjson nextLimit "$NEXT_LIMIT" --argjson nextOut "$nextout" \
               --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-              '{sold: $sold, people: $people, limit: $limit, soldOut: $out, updatedAt: $at}' > launch.json
+              '{sold: $sold, people: $people, limit: $limit, soldOut: $out, downloads: $downloads, nextLimit: $nextLimit, nextOut: $nextOut, updatedAt: $at}' > launch.json
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add launch.json
-            git commit -q -m "Launch 100: $people of $LIMIT people, $sold paid"
+            git commit -q -m "Launch 100: $people of $LIMIT people, $sold paid, $downloads downloads"
             git push -q
             echo "launch.json updated."
           fi
