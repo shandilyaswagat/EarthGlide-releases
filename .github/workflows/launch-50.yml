@@ -9,8 +9,10 @@
 #   1. changes the product's price in Dodo to the full price (FULL_PRICE, in cents),
 #   2. marks launch.json as sold out,
 #   3. opens an issue here, which emails you (the price for India, set by country in Dodo, has to
-#      be changed by hand: the issue says so),
-#   4. turns itself off.
+#      be changed by hand: the issue says so).
+#
+# After that it keeps running, only to keep launch.json's counts current (the page's SWAG50 ticket
+# reads them). The price change and the issue happen once: soldOut in launch.json stops them repeating.
 #
 # It needs one secret in this repo: DODO_API_KEY, a live Dodo Payments API key (it starts with
 # dodo_live_). Without it, it does nothing and says so in its log.
@@ -101,7 +103,7 @@ jobs:
           - launch.json says sold out, so the EarthGlide page shows $FULL_PRICE_LABEL everywhere.
 
           Left to do:
-          - [ ] In Dodo, change the price for India to ₹699 (it's set by country, so it stays at ₹199 until you do).
+          - [ ] In Dodo, change the price for India to ₹499 (it's set by country, so it stays at ₹199 until you do).
           - [ ] Update the website's price text that's written into the page (cards and questions say US\$5.99 at launch)."
           fi
 
@@ -119,7 +121,4 @@ jobs:
             echo "launch.json updated."
           fi
 
-          if [ "$soldout" = true ]; then
-            gh workflow disable launch-50.yml -R "$REPO" || true
-          fi
 
