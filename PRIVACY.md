@@ -25,7 +25,7 @@ The AI provider handles that under its own privacy policy (for example Google fo
 
 **Updates.** The GitHub version asks GitHub once a day whether there's a newer release (no personal data goes with it). The Microsoft Store version is updated by the Store and doesn't check by itself.
 
-**Your license.** If you buy EarthGlide, Dodo Payments, our payment provider, handles the purchase under [its own privacy policy](https://dodopayments.com/privacy-policy) and emails you a license key. When you paste the key into EarthGlide, the app sends it to Dodo Payments to check it, along with the name "EarthGlide for Windows". After that, about once a day, it sends the key and its activation ID to confirm it's still valid. Nothing about your screen, tasks or PC goes with it. The key is kept in Windows Credential Manager. The Microsoft Store version and copies from the free launch never send this.
+**Your license.** If you buy EarthGlide, Dodo Payments, our payment provider, handles the purchase under [its own privacy policy](https://dodopayments.com/privacy-policy) and emails you a license key. When you paste the key into EarthGlide, the app sends it to Dodo Payments to check it, along with the name "EarthGlide for Windows". After that, about once a day, it sends the key and its activation ID to confirm it's still valid. Nothing about your screen, tasks or PC goes with it. The key is kept in Windows Credential Manager. This is the same for the Microsoft Store version. Until you paste a key, for example during your free tasks, nothing is sent to Dodo Payments.
 
 **Links you open.** Settings has links to the provider sites where you get a key. They open in your browser.
 
