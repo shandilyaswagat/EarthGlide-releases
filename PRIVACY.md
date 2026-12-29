@@ -1,6 +1,6 @@
 # EarthGlide privacy policy
 
-Last updated 19 December 2026
+Last updated 29 December 2026
 
 EarthGlide is made by Talvioh. This page covers the EarthGlide app for Windows, whether you got it from the Microsoft Store or from GitHub. (The Talvioh website has [its own policy](https://talvioh.vercel.app/privacy).)
 
