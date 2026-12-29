@@ -1,7 +1,8 @@
 # Launch 100: EarthGlide is US$5.99 until 100 people have it, then US$9.99.
 #
 # "People" counts everyone, like the EarthGlide page on talvioh.vercel.app does: free downloads
-# (the free release's installer, v1.0.0 here, plus the 56 from the free launch, FREE_BEFORE) and
+# (FREE_BEFORE: the 56 from the free launch and the 88 of the free 1.0.0 release, deleted on
+# 29 December 2026 when 1.3.0 brought 10 free tasks instead, at its last count) and
 # paid licences (succeeded payments for the product in Dodo, leaving out full refunds).
 #
 # Every 15 minutes it writes the paid count to launch.json in this repo (the page reads it), and
@@ -54,8 +55,7 @@ jobs:
     env:
       PRODUCT_ID: pdt_0NuOPKF2ZhCGxDU8jzab6
       LIMIT: "100"
-      FREE_RELEASE: v1.0.0
-      FREE_BEFORE: "56"
+      FREE_BEFORE: "144"
       FULL_PRICE: "999"
       FULL_PRICE_LABEL: "US$9.99"
       NEXT_LIMIT: "200"
@@ -86,10 +86,10 @@ jobs:
             sold=$((sold + kept))
             [ "$n" -lt 100 ] && break
           done
-          # Free downloads: the free release's installer, plus the free launch's.
-          freedl=$(gh api "repos/$REPO/releases/tags/$FREE_RELEASE" --jq '[.assets[] | select(.name | test("\\.(exe|msi)$")) | .download_count] | add // 0')
+          # Free downloads: the free launch's and the deleted free release's, fixed now.
+          freedl=0
           people=$((FREE_BEFORE + freedl + sold))
-          # Every download of every version, plus the free launch's: what the page's SWAG50 ticket counts.
+          # Every download of every version on GitHub, plus FREE_BEFORE: what the page's SWAG50 ticket counts.
           alldl=$(gh api "repos/$REPO/releases?per_page=100" --jq '[.[].assets[] | select(.name | test("\\.(exe|msi)$")) | .download_count] | add // 0')
           downloads=$((FREE_BEFORE + alldl))
           echo "Licences sold: $sold. Free downloads: $((FREE_BEFORE + freedl)). People: $people of $LIMIT. Downloads: $downloads of $NEXT_LIMIT"
