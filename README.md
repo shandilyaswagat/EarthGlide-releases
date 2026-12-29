@@ -15,13 +15,14 @@ This page is where you download it. The app itself isn't open source.
 
 ## Get it
 
-1. **Buy a license** on the [EarthGlide page](https://talvioh.vercel.app/earthglide). It's **$5.99, paid once**, and it's yours for life on one PC. Dodo Payments emails you the key.
-2. **Download** `EarthGlide_x.y.z_x64-setup.exe` from [the latest release](https://github.com/shandilyaswagat/EarthGlide-releases/releases/latest) and run it. It installs just for you, no admin needed.
-3. **Paste your key** when EarthGlide asks. Done.
+1. **Download** `EarthGlide_x.y.z_x64-setup.exe` from [the latest release](https://github.com/shandilyaswagat/EarthGlide-releases/releases/latest) and run it. It installs just for you, no admin needed. It's also in the [Microsoft Store](https://apps.microsoft.com/detail/9MZMQKJQTFG6).
+2. **Try it.** Your first 10 tasks are free, no key needed.
+3. **Buy a license** on the [EarthGlide page](https://talvioh.vercel.app/earthglide). It's **US$9.99 (₹499 in India), paid once**, and it's yours for life on one PC. Dodo Payments emails you the key.
+4. **Paste your key** in EarthGlide. Done.
 
 Windows may say it doesn't recognise the app the first time. Choose *More info › Run anyway*.
 
-Got EarthGlide during the free launch? You don't need a key. Install the new version over the old one and it stays free.
+Got EarthGlide during the free launch? From version 1.3.0 on, you get the same 10 free tasks and then need a key.
 
 Moving to a new PC? Open Settings › License › **Use on Another PC** on the old one, then paste the key on the new one.
 
